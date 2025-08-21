@@ -1,0 +1,4 @@
+nginx:latest registry.cn-hangzhou.aliyuncs.com/myrepo/nginx:latest
+redis:7 registry.cn-hangzhou.aliyuncs.com/myrepo/redis:7
+alpine:3 registry.cn-hangzhou.aliyuncs.com/myrepo/alpine:3
+# 注释行会被跳过
