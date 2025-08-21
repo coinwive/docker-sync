@@ -1,3 +1,4 @@
+use std::env;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::process::Command;
@@ -15,6 +16,10 @@ fn run(cmd: &str, args: &[&str]) {
 }
 
 fn main() {
+    // 从环境变量获取 Aliyun 配置
+    let region = env::var("ALIYUN_REGION").expect("ALIYUN_REGION not set");
+    let namespace = env::var("ALIYUN_NAMESPACE").expect("ALIYUN_NAMESPACE not set");
+
     // 打开 images.txt
     let file = File::open("images.txt").expect("failed to open images.txt");
     let reader = BufReader::new(file);
@@ -28,14 +33,11 @@ fn main() {
             continue;
         }
 
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() != 2 {
-            eprintln!("Invalid line: {}", line);
-            continue;
-        }
-
-        let source_image = parts[0];
-        let target_image = parts[1];
+        let source_image = line;
+        let target_image = format!(
+            "registry.{}.aliyuncs.com/{}/{}",
+            region, namespace, source_image
+        );
 
         println!("=== Syncing {} -> {} ===", source_image, target_image);
 
@@ -43,10 +45,10 @@ fn main() {
         run("docker", &["pull", source_image]);
 
         // docker tag
-        run("docker", &["tag", source_image, target_image]);
+        run("docker", &["tag", source_image, &target_image]);
 
         // docker push
-        run("docker", &["push", target_image]);
+        run("docker", &["push", &target_image]);
 
         println!("✔ Finished syncing {}\n", source_image);
     }
