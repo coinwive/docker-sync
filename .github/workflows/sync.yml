@@ -16,10 +16,7 @@ jobs:
           toolchain: stable
 
       - name: Docker login Aliyun
-        run: echo "${{ secrets.ALIYUN_PASSWORD }}" | docker login \
-          --username=${{ secrets.ALIYUN_USERNAME }} \
-          registry.${{ secrets.ALIYUN_REGION }}.aliyuncs.com \
-          --password-stdin
+        run: echo "${{ secrets.ALIYUN_PASSWORD }}" | docker login --username="${{ secrets.ALIYUN_USERNAME }}" registry.${{ secrets.ALIYUN_REGION }}.aliyuncs.com --password-stdin
 
       - name: Run Rust sync tool
         env:
