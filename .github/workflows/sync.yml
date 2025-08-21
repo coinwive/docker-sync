@@ -18,6 +18,9 @@ jobs:
       - name: Docker login Aliyun
         run: echo "${{ secrets.ALIYUN_PASSWORD }}" | docker login --username="${{ secrets.ALIYUN_USERNAME }}" registry.${{ secrets.ALIYUN_REGION }}.aliyuncs.com --password-stdin
 
+      - name: Aliyun Docker hub curl
+        run: curl -v https://registry.cn-shanghai.aliyuncs.com/v2/
+
       - name: Run Rust sync tool
         env:
           ALIYUN_REGION: ${{ secrets.ALIYUN_REGION }}
