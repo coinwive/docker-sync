@@ -34,10 +34,46 @@ fn main() {
         }
 
         let source_image = line;
-        let target_image = format!(
-            "registry.{}.aliyuncs.com/{}/{}",
-            region, namespace, source_image
-        );
+
+        // 解析并规范化仓库名：
+        // - ACR 仓库名不支持多级路径（不允许包含 "/"）
+        // - 去除源镜像中的 registry 前缀（如 ghcr.io、docker.io 等）
+        // - 将剩余的多级路径用 "-" 连接，保留 tag
+        let (name_with_path, tag_opt) = match source_image.rsplit_once(':') {
+            // 注意：此处简单处理，不支持形如 host:port/repo 的复杂解析，但满足当前使用场景
+            Some((name, tag)) if !name.contains('@') => (name.to_string(), Some(tag.to_string())),
+            _ => (source_image.to_string(), None),
+        };
+
+        // 去除可能的 registry 前缀（第一段若包含 '.' 或 ':'，判定为 registry 主机名）
+        let mut parts = name_with_path.split('/');
+        let first = parts.next().unwrap_or("");
+        let repo_path = if first.contains('.') || first.contains(':') || first == "localhost" {
+            parts.collect::<Vec<_>>().join("/")
+        } else {
+            // 没有 registry 前缀
+            std::iter::once(first)
+                .chain(parts)
+                .collect::<Vec<_>>()
+                .join("/")
+        };
+
+        // 将多级路径用 '-' 合并为单级仓库名
+        let mut single_level_repo = repo_path.replace('/', "-");
+        // ACR 仓库名要求小写
+        single_level_repo.make_ascii_lowercase();
+
+        // 组装目标镜像（保留 tag，若无则不添加）
+        let target_image = match tag_opt {
+            Some(tag) => format!(
+                "registry.{}.aliyuncs.com/{}/{}:{}",
+                region, namespace, single_level_repo, tag
+            ),
+            None => format!(
+                "registry.{}.aliyuncs.com/{}/{}",
+                region, namespace, single_level_repo
+            ),
+        };
 
         println!("=== Syncing {} -> {} ===", source_image, target_image);
 
