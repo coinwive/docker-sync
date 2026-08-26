@@ -1,1 +1,5 @@
-mysql:5.7.40
+postgres:14-alpine
+redis:7.2.5-alpine
+clickhouse/clickhouse-server:26.1.3.52
+redpandadata/redpanda:v25.1.4
+redpandadata/console:v3.7.2
