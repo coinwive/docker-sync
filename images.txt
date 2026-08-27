@@ -1,1 +1,1 @@
-clickhouse/clickhouse-server:24.8
+bitnamilegacy/kafka:3.7.0
