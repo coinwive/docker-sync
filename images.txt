@@ -1,3 +1,1 @@
-grafana/grafana:latest
-clickhouse/clickhouse-server:24.8
-bitnamilegacy/kafka:3.7.0
+node:22-bookworm-slim
