@@ -1,1 +1,2 @@
-clickhouse/clickhouse-server:24.8
+clickhouse:26.9
+apache/kafka:4.4.0
