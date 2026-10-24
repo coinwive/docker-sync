@@ -49,10 +49,10 @@ fn split_repository_and_tag(source_image: &str) -> (&str, &str) {
     }
 }
 
-fn target_image(source_image: &str, region: &str, namespace: &str) -> String {
+fn target_image(source_image: &str, region: &str, organization: &str) -> String {
     let (name_with_path, tag) = split_repository_and_tag(source_image);
 
-    // 去除 registry 前缀，并将多级路径转换为 ACR 使用的单级仓库名。
+    // 去除 registry 前缀，并将多级路径转换为华为云 SWR 使用的单级仓库名。
     let mut parts = name_with_path.split('/');
     let first = parts.next().unwrap_or("");
     let repo_path = if first.contains('.') || first.contains(':') || first == "localhost" {
@@ -67,7 +67,7 @@ fn target_image(source_image: &str, region: &str, namespace: &str) -> String {
     let mut single_level_repo = repo_path.replace('/', "-");
     single_level_repo.make_ascii_lowercase();
 
-    format!("registry.{region}.aliyuncs.com/{namespace}/{single_level_repo}:{tag}")
+    format!("swr.{region}.myhuaweicloud.com/{organization}/{single_level_repo}:{tag}")
 }
 
 fn architecture_image(target_image: &str, platform: Platform) -> String {
@@ -124,9 +124,15 @@ fn sync_image(source_image: &str, target_image: &str) {
 }
 
 fn main() {
-    // 从环境变量获取 Aliyun 配置
-    let region = env::var("ALIYUN_REGION").expect("ALIYUN_REGION not set");
-    let namespace = env::var("ALIYUN_NAMESPACE").expect("ALIYUN_NAMESPACE not set");
+    // 从环境变量获取华为云 SWR 配置，支持 HUAWEI_REGION/SWR_REGION 以及 HUAWEI_ORGANIZATION/SWR_ORGANIZATION
+    let region = env::var("HUAWEI_REGION")
+        .or_else(|_| env::var("SWR_REGION"))
+        .expect("HUAWEI_REGION (or SWR_REGION) not set");
+    let organization = env::var("HUAWEI_ORGANIZATION")
+        .or_else(|_| env::var("SWR_ORGANIZATION"))
+        .or_else(|_| env::var("HUAWEI_NAMESPACE"))
+        .or_else(|_| env::var("SWR_NAMESPACE"))
+        .expect("HUAWEI_ORGANIZATION (or SWR_ORGANIZATION) not set");
 
     // 打开 images.txt
     let file = File::open("images.txt").expect("failed to open images.txt");
@@ -142,7 +148,7 @@ fn main() {
         }
 
         let source_image = line;
-        let target_image = target_image(source_image, &region, &namespace);
+        let target_image = target_image(source_image, &region, &organization);
 
         println!("=== Syncing {source_image} -> {target_image} ===");
         sync_image(source_image, &target_image);
@@ -168,28 +174,28 @@ mod tests {
     }
 
     #[test]
-    fn builds_acr_target_image() {
+    fn builds_swr_target_image() {
         assert_eq!(
-            target_image("ghcr.io/User/Repo:v1.0", "cn-shanghai", "example"),
-            "registry.cn-shanghai.aliyuncs.com/example/user-repo:v1.0"
+            target_image("ghcr.io/User/Repo:v1.0", "cn-east-3", "example"),
+            "swr.cn-east-3.myhuaweicloud.com/example/user-repo:v1.0"
         );
         assert_eq!(
-            target_image("nginx", "cn-shanghai", "example"),
-            "registry.cn-shanghai.aliyuncs.com/example/nginx:latest"
+            target_image("nginx", "cn-east-3", "example"),
+            "swr.cn-east-3.myhuaweicloud.com/example/nginx:latest"
         );
     }
 
     #[test]
     fn appends_architecture_to_target_tag() {
-        let target = "registry.cn-shanghai.aliyuncs.com/example/nginx:latest";
+        let target = "swr.cn-east-3.myhuaweicloud.com/example/nginx:latest";
 
         assert_eq!(
             architecture_image(target, PLATFORMS[0]),
-            "registry.cn-shanghai.aliyuncs.com/example/nginx:latest-amd64"
+            "swr.cn-east-3.myhuaweicloud.com/example/nginx:latest-amd64"
         );
         assert_eq!(
             architecture_image(target, PLATFORMS[1]),
-            "registry.cn-shanghai.aliyuncs.com/example/nginx:latest-arm64"
+            "swr.cn-east-3.myhuaweicloud.com/example/nginx:latest-arm64"
         );
     }
 }

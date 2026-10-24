@@ -15,14 +15,11 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Docker login Aliyun
-        run: echo "${{ secrets.ALIYUN_PASSWORD }}" | docker login --username="${{ secrets.ALIYUN_USERNAME }}" registry.${{ secrets.ALIYUN_REGION }}.aliyuncs.com --password-stdin
-
-      - name: Aliyun Docker hub curl
-        run: curl -v https://registry.cn-shanghai.aliyuncs.com/v2/
+      - name: Docker login Huawei Cloud SWR
+        run: echo "${{ secrets.HUAWEI_PASSWORD || secrets.SWR_PASSWORD }}" | docker login --username="${{ secrets.HUAWEI_USERNAME || secrets.SWR_USERNAME }}" swr.${{ secrets.HUAWEI_REGION || secrets.SWR_REGION }}.myhuaweicloud.com --password-stdin
 
       - name: Run Rust sync tool
         env:
-          ALIYUN_REGION: ${{ secrets.ALIYUN_REGION }}
-          ALIYUN_NAMESPACE: ${{ secrets.ALIYUN_NAMESPACE }}
+          HUAWEI_REGION: ${{ secrets.HUAWEI_REGION || secrets.SWR_REGION }}
+          HUAWEI_ORGANIZATION: ${{ secrets.HUAWEI_ORGANIZATION || secrets.SWR_ORGANIZATION }}
         run: cargo run --release
