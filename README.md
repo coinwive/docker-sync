@@ -58,7 +58,9 @@ cargo run --release
 
 ### GitHub Actions
 
-项目包含一个 GitHub Actions workflow，可通过手动触发执行同步。
+项目包含专属的 GitHub Actions workflow（`.github/workflows/huawei-sync.yml`）：
+- 支持在 Actions 页面手动触发执行同步
+- 当向 `huawei` 分支推送且 `images.txt` 变更时会自动触发同步
 
 **所需 Secrets：**
 

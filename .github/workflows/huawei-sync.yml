@@ -1,7 +1,12 @@
-name: Sync Docker Images
+name: Sync Docker Images (Huawei SWR)
 
 on:
   workflow_dispatch: {}
+  push:
+    branches:
+      - huawei
+    paths:
+      - 'images.txt'
 
 jobs:
   sync:
