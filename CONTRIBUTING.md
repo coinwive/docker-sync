@@ -1,6 +1,6 @@
-# Contributing to docker-sync
+# Contributing to ocisail
 
-Thank you for helping improve `docker-sync`!
+Thank you for helping improve `ocisail`!
 
 ## Design Principles
 

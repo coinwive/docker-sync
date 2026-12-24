@@ -579,7 +579,7 @@ mod tests {
 
         let defaults = TargetDefaults {
             registry: Some("swr:cn-east-3".to_string()),
-            namespace: Some("coinwive".to_string()),
+            namespace: Some("ocisail".to_string()),
             repository: None,
             tag: None,
             naming: NamingStrategy::Auto,
@@ -609,11 +609,11 @@ mod tests {
         let log = runner.recorded.borrow();
         assert!(log[0].contains("stdin:docker login --username cn-east-3@user --password-stdin swr.cn-east-3.myhuaweicloud.com"));
         assert!(log.iter().any(|cmd| cmd.contains(
-            "manifest create --amend swr.cn-east-3.myhuaweicloud.com/coinwive/nginx:1.27"
+            "manifest create --amend swr.cn-east-3.myhuaweicloud.com/ocisail/nginx:1.27"
         )));
-        assert!(log.iter().any(|cmd| cmd.contains(
-            "manifest push --purge swr.cn-east-3.myhuaweicloud.com/coinwive/nginx:1.27"
-        )));
+        assert!(log.iter().any(|cmd| {
+            cmd.contains("manifest push --purge swr.cn-east-3.myhuaweicloud.com/ocisail/nginx:1.27")
+        }));
         assert!(
             log.iter()
                 .any(|cmd| cmd.contains("capture:docker image rm -f"))
@@ -634,7 +634,7 @@ mod tests {
 
         let defaults = TargetDefaults {
             registry: Some("dockerhub".to_string()),
-            namespace: Some("coinwive".to_string()),
+            namespace: Some("ocisail".to_string()),
             repository: None,
             tag: None,
             naming: NamingStrategy::Leaf,
@@ -666,7 +666,7 @@ mod tests {
         assert!(!log.iter().any(|cmd| cmd.contains("linux/arm64")));
         assert!(
             log.iter()
-                .any(|cmd| cmd == "docker push docker.io/coinwive/x86-only:1.0")
+                .any(|cmd| cmd == "docker push docker.io/ocisail/x86-only:1.0")
         );
     }
 
@@ -693,7 +693,7 @@ mod tests {
 
         let defaults = TargetDefaults {
             registry: Some("dockerhub".to_string()),
-            namespace: Some("coinwive".to_string()),
+            namespace: Some("ocisail".to_string()),
             repository: None,
             tag: None,
             naming: NamingStrategy::Leaf,
@@ -707,7 +707,7 @@ mod tests {
             specs,
             platforms: PlatformSelection::parse("linux/amd64,linux/arm64", true).unwrap(),
             target_auth: Some(Credentials {
-                username: "coinwive".to_string(),
+                username: "ocisail".to_string(),
                 password: "dckr_pat_xxx".to_string(),
             }),
             source_registry: None,
@@ -731,11 +731,11 @@ mod tests {
         let log = runner.recorded.borrow();
         assert_eq!(
             log[0],
-            "stdin:docker login --username coinwive --password-stdin [secret_len=12]"
+            "stdin:docker login --username ocisail --password-stdin [secret_len=12]"
         );
         assert!(
             log.iter()
-                .any(|c| c == "docker manifest push --purge docker.io/coinwive/multi-arch:2.0")
+                .any(|c| c == "docker manifest push --purge docker.io/ocisail/multi-arch:2.0")
         );
     }
 }

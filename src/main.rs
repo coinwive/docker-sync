@@ -23,7 +23,7 @@ fn execute_app() -> Result<(), error::SyncError> {
             Ok(())
         }
         AppCommand::Version => {
-            println!("docker-sync {VERSION}");
+            println!("ocisail {VERSION}");
             Ok(())
         }
         AppCommand::Sync(sync_cfg) => {

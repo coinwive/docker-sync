@@ -233,20 +233,20 @@ mod tests {
     #[test]
     fn sets_encrypted_secrets_and_dispatches_normalized_workflow_inputs() {
         let cmd = parse_cli_and_env([
-            "docker-sync",
+            "ocisail",
             "dispatch",
             "--registry",
             "acr:cn-shanghai",
             "--namespace",
-            "coinwive",
+            "ocisail",
             "--profile",
             "ALIYUN",
             "--username",
             "ak_user",
             "--password",
             "top_secret",
-            "-R",
-            "coinwive/docker-sync",
+            "--github-repo",
+            "ocisail/ocisail",
             "clickhouse:26.9",
             "apache/kafka:4.4.0 => kafka",
         ])
@@ -264,15 +264,15 @@ mod tests {
         assert_eq!(calls[0], "capture:gh auth status");
         assert_eq!(
             calls[1],
-            "stdin:gh secret set ALIYUN_USERNAME -R coinwive/docker-sync [len=7]"
+            "stdin:gh secret set ALIYUN_USERNAME -R ocisail/ocisail [len=7]"
         );
         assert_eq!(
             calls[2],
-            "stdin:gh secret set ALIYUN_PASSWORD -R coinwive/docker-sync [len=10]"
+            "stdin:gh secret set ALIYUN_PASSWORD -R ocisail/ocisail [len=10]"
         );
-        assert!(calls[3].contains("run:gh workflow run sync.yml -R coinwive/docker-sync"));
+        assert!(calls[3].contains("run:gh workflow run sync.yml -R ocisail/ocisail"));
         assert!(calls[3].contains("-f registry=registry.cn-shanghai.aliyuncs.com"));
-        assert!(calls[3].contains("-f namespace=coinwive"));
+        assert!(calls[3].contains("-f namespace=ocisail"));
         assert!(calls[3].contains("-f secret_profile=ALIYUN"));
         assert!(calls[3].contains("-f images=clickhouse:26.9; apache/kafka:4.4.0 => kafka"));
     }

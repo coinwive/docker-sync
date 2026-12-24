@@ -216,13 +216,13 @@ fn build_command_from_options(mode: &str, raw_opts: RawOptions) -> Result<AppCom
 pub fn help_text() -> String {
     format!(
         "\
-docker-sync v{VERSION}
+ocisail v{VERSION}
 Universal multi-architecture OCI / Docker image synchronizer with first-class GitHub Actions dispatch.
 
 USAGE:
-  docker-sync [sync] [OPTIONS] [SOURCE_OR_MAPPING...]
-  docker-sync plan   [OPTIONS] [SOURCE_OR_MAPPING...]
-  docker-sync dispatch [OPTIONS] [SOURCE_OR_MAPPING...]
+  ocisail [sync] [OPTIONS] [SOURCE_OR_MAPPING...]
+  ocisail plan   [OPTIONS] [SOURCE_OR_MAPPING...]
+  ocisail dispatch [OPTIONS] [SOURCE_OR_MAPPING...]
 
 TARGET REGISTRY OPTIONS (Normalized & Shorthand-Ready):
   -r, --registry <DOMAIN|PRESET>   Target registry domain or shorthand preset:
@@ -255,7 +255,7 @@ SYNC & PLATFORM OPTIONS:
       --fail-fast                  Abort batch immediately on first image failure
       --dry-run                    Validate and preview normalized Source -> Target mappings only
 
-GITHUB ACTIONS DISPATCH OPTIONS (`docker-sync dispatch`):
+GITHUB ACTIONS DISPATCH OPTIONS (`ocisail dispatch`):
       --profile <NAME>             Encrypted GitHub Secret prefix (default: DEFAULT -> REGISTRY_*)
   -R, --github-repo <OWNER/REPO>   Target GitHub repository (default: current git remote)
       --ref <BRANCH>               Git branch/ref for workflow run
@@ -483,7 +483,7 @@ impl RawOptions {
                 "--watch" => self.watch = true,
                 other if other.starts_with('-') => {
                     return Err(SyncError::Config(format!(
-                        "unknown option `{other}` (run `docker-sync --help` for usage)"
+                        "unknown option `{other}` (run `ocisail --help` for usage)"
                     )));
                 }
                 positional => {
@@ -637,11 +637,11 @@ mod tests {
     #[test]
     fn parses_cli_flags_for_sync_and_dispatch() {
         let cmd = parse_cli_and_env([
-            "docker-sync",
+            "ocisail",
             "--registry",
             "dockerhub",
             "--namespace",
-            "coinwive",
+            "ocisail",
             "--naming",
             "leaf",
             "--dry-run",
@@ -655,14 +655,14 @@ mod tests {
                 assert_eq!(cfg.specs.len(), 1);
                 assert_eq!(
                     cfg.specs[0].target.full_reference(),
-                    "docker.io/coinwive/hydra:v2.3.0"
+                    "docker.io/ocisail/hydra:v2.3.0"
                 );
             }
             other => panic!("expected Sync, got {other:?}"),
         }
 
         let dispatch = parse_cli_and_env([
-            "docker-sync",
+            "ocisail",
             "dispatch",
             "-r",
             "swr:cn-east-3",
@@ -691,11 +691,11 @@ mod tests {
     #[test]
     fn rejects_global_repo_override_with_multiple_images() {
         let err = parse_cli_and_env([
-            "docker-sync",
+            "ocisail",
             "-r",
             "ghcr",
             "-n",
-            "coinwive",
+            "ocisail",
             "--repo",
             "same-name",
             "nginx:1.27",

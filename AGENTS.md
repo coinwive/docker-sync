@@ -1,10 +1,10 @@
 # AGENTS.md
 
-This file provides guidance for agentic coding assistants working on `docker-sync`.
+This file provides guidance for agentic coding assistants working on `ocisail`.
 
 ## Architecture Overview
 
-`docker-sync` follows a zero-dependency (`std`-only), high-cohesion / low-coupling modular Rust architecture:
+`ocisail` follows a zero-dependency (`std`-only), high-cohesion / low-coupling modular Rust architecture:
 
 - `src/error.rs`: Domain error enum (`SyncError`) implementing `Display` and `std::error::Error`.
 - `src/reference.rs`: OCI / Docker image reference parser (`SourceImage`, `TargetImage`, `SyncSpec`), registry preset expansion (`dockerhub`, `ghcr`, `acr:<region>`, `swr:<region>`, `ecr:...`, `gar:...`), hierarchy constraint validation, and inline shorthand mapping (`source => target_shorthand`).

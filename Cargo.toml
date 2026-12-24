@@ -1,14 +1,14 @@
 [package]
-name = "docker-sync"
+name = "ocisail"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.91.1"
-description = "Universal multi-architecture OCI / Docker image synchronizer with shorthand mappings and one-command GitHub Actions dispatch."
+description = "Universal multi-architecture OCI container image synchronizer with shorthand mappings and one-command GitHub Actions dispatch."
 license = "MIT"
 readme = "README.md"
-homepage = "https://coinwive.github.io/docker-sync-site/"
-repository = "https://github.com/coinwive/docker-sync"
-keywords = ["docker", "oci", "registry", "container", "sync"]
+homepage = "https://ocisail.github.io/"
+repository = "https://github.com/ocisail/ocisail"
+keywords = ["oci", "container", "registry", "docker", "sync"]
 categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]

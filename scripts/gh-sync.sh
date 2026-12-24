@@ -6,30 +6,37 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# Prefer the native Rust `docker-sync dispatch` subcommand when compiled or installed
-if [[ -x "$PROJECT_ROOT/target/release/docker-sync" ]]; then
-  exec "$PROJECT_ROOT/target/release/docker-sync" dispatch "$@"
-elif command -v docker-sync >/dev/null 2>&1; then
-  exec docker-sync dispatch "$@"
+# Prefer the native Rust `ocisail dispatch` subcommand when compiled or installed
+if [[ -x "$PROJECT_ROOT/target/release/ocisail" ]]; then
+  exec "$PROJECT_ROOT/target/release/ocisail" dispatch "$@"
+elif command -v ocisail >/dev/null 2>&1; then
+  exec ocisail dispatch "$@"
 fi
 
 usage() {
   cat <<'EOF'
 Usage:
-  ./scripts/gh-sync.sh -r <registry|preset> [-n <namespace>] [--repo <name>] [-t <tag>] \
-    [-u <username>] [-p <password> | --password-stdin] [--profile <PROFILE>] \
-    [--naming auto|flatten|leaf|preserve] [--platforms <list>] [-R <owner/repo>] [--watch] \
+  ./scripts/gh-sync.sh --registry <registry|preset> [--namespace <namespace>] [--repo <name>] [--tag <tag>] \
+    [--username <username>] [--password <password> | --password-stdin] [--profile <PROFILE>] \
+    [--naming auto|flatten|leaf|preserve] [--platforms <list>] [--github-repo <owner/repo>] [--watch] \
     [IMAGE_OR_MAPPING...]
+
+Short aliases (-r, -n, -t, -u, -p, -R) are also supported for compatibility.
 
 Examples:
   # Sync to Docker Hub reusing source image names and tags:
   printf '%s' "$DOCKER_TOKEN" | ./scripts/gh-sync.sh \
-    -r dockerhub -n myuser -u myuser --password-stdin --naming leaf \
+    --github-repo ocisail/ocisail \
+    --registry dockerhub --namespace myuser --naming leaf \
+    --username myuser --password-stdin --watch \
     clickhouse:26.9 apache/kafka:4.4.0
 
-  # Sync to Huawei Cloud SWR or Aliyun ACR using preset shorthand:
-  ./scripts/gh-sync.sh -r swr:cn-east-3 -n prod-org -u "cn-east-3@AK" -p "$SWR_PASS" \
-    "apache/kafka:4.4.0 => kafka"
+  # Sync to Aliyun ACR or Huawei Cloud SWR using preset shorthand:
+  printf '%s' "$ACR_PASS" | ./scripts/gh-sync.sh \
+    --github-repo ocisail/ocisail \
+    --registry acr:cn-shanghai --namespace online --naming leaf \
+    --profile ALIYUN --username "$ACR_USER" --password-stdin --watch \
+    "registry.k8s.io/kubectl:v1.32.0"
 EOF
 }
 

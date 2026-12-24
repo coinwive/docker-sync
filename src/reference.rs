@@ -827,7 +827,7 @@ mod tests {
     fn resolves_shorthand_mappings_reusing_source_name_and_tag() {
         let defaults = TargetDefaults {
             registry: Some("swr:cn-east-3".to_string()),
-            namespace: Some("coinwive".to_string()),
+            namespace: Some("ocisail".to_string()),
             repository: None,
             tag: None,
             naming: NamingStrategy::Auto,
@@ -837,21 +837,21 @@ mod tests {
         let spec1 = resolve_sync_line("apache/kafka:4.4.0", &defaults).unwrap();
         assert_eq!(
             spec1.target.full_reference(),
-            "swr.cn-east-3.myhuaweicloud.com/coinwive/apache-kafka:4.4.0"
+            "swr.cn-east-3.myhuaweicloud.com/ocisail/apache-kafka:4.4.0"
         );
 
         // 2. 仅覆盖镜像名，自动复用源 tag
         let spec2 = resolve_sync_line("apache/kafka:4.4.0 => kafka", &defaults).unwrap();
         assert_eq!(
             spec2.target.full_reference(),
-            "swr.cn-east-3.myhuaweicloud.com/coinwive/kafka:4.4.0"
+            "swr.cn-east-3.myhuaweicloud.com/ocisail/kafka:4.4.0"
         );
 
         // 3. 仅覆盖 tag，自动复用源镜像名
         let spec3 = resolve_sync_line("apache/kafka:4.4.0 => :4.4.0-prod", &defaults).unwrap();
         assert_eq!(
             spec3.target.full_reference(),
-            "swr.cn-east-3.myhuaweicloud.com/coinwive/apache-kafka:4.4.0-prod"
+            "swr.cn-east-3.myhuaweicloud.com/ocisail/apache-kafka:4.4.0-prod"
         );
 
         // 4. 行内切换到 Docker Hub 并以 `/` 结尾复用镜像名和 tag
@@ -900,7 +900,7 @@ mod tests {
     fn supports_inline_comments_legacy_two_column_and_rejects_bad_tags() {
         let defaults = TargetDefaults {
             registry: Some("ghcr".to_string()),
-            namespace: Some("coinwive".to_string()),
+            namespace: Some("ocisail".to_string()),
             repository: None,
             tag: None,
             naming: NamingStrategy::Preserve,
@@ -917,10 +917,10 @@ mod tests {
         );
 
         let nested_in_org =
-            resolve_sync_line("apache/kafka:4.4.0 => coinwive/infra/kafka", &defaults).unwrap();
+            resolve_sync_line("apache/kafka:4.4.0 => ocisail/infra/kafka", &defaults).unwrap();
         assert_eq!(
             nested_in_org.target.full_reference(),
-            "ghcr.io/coinwive/infra/kafka:4.4.0"
+            "ghcr.io/ocisail/infra/kafka:4.4.0"
         );
 
         let legacy_two_col = resolve_sync_line(

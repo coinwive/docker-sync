@@ -58,11 +58,11 @@ on:
           - HARBOR
           - CUSTOM
       username:
-        description: "Temporary target username override (optional; prefer 'docker-sync dispatch' on public repos)"
+        description: "Temporary target username override (optional; prefer 'ocisail dispatch' on public repos)"
         required: false
         type: string
       password:
-        description: "Temporary target password/token override (optional; auto-masked; prefer 'docker-sync dispatch' on public repos)"
+        description: "Temporary target password/token override (optional; auto-masked; prefer 'ocisail dispatch' on public repos)"
         required: false
         type: string
   push:
@@ -91,7 +91,7 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Build docker-sync release binary
+      - name: Build ocisail release binary
         run: cargo build --release --locked
 
       - name: Execute universal image sync
@@ -186,16 +186,16 @@ jobs:
           # On automated push to `images.txt`, skip gracefully if this public/fork repo has no target configured yet
           if [[ "$EVENT_NAME" == "push" && -z "$REGISTRY_DOMAIN" && -z "${HUAWEI_REGION:-}" && -z "${ALIYUN_REGION:-}" ]]; then
             echo "No default target registry configured in Variables/Secrets for push event; skipping automated sync."
-            echo "Use 'docker-sync dispatch' or manual 'Run workflow' to sync on demand."
+            echo "Use 'ocisail dispatch' or manual 'Run workflow' to sync on demand."
             exit 0
           fi
 
           if [[ -n "$EFFECTIVE_USER" && -n "$EFFECTIVE_PASS" ]]; then
-            printf '%s\n' "$EFFECTIVE_PASS" | ./target/release/docker-sync sync \
+            printf '%s\n' "$EFFECTIVE_PASS" | ./target/release/ocisail sync \
               --username "$EFFECTIVE_USER" \
               --password-stdin
           else
-            ./target/release/docker-sync sync
+            ./target/release/ocisail sync
           fi
 
       - name: Clean up Docker credentials

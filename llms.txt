@@ -1,15 +1,15 @@
-# docker-sync
+# ocisail
 
-> Universal zero-dependency Rust CLI and GitHub Actions engine for synchronizing multi-architecture OCI / Docker images across Docker Hub, GHCR, Quay, Harbor, Alibaba Cloud ACR, Huawei Cloud SWR, AWS ECR, Google Artifact Registry, Tencent TCR, and self-hosted registries, with ergonomic target shorthands and one-command `gh` CLI secret + workflow dispatch.
+> Universal zero-dependency Rust CLI and GitHub Actions engine for synchronizing multi-architecture OCI container images across Docker Hub, GHCR, Quay, Harbor, Alibaba Cloud ACR, Huawei Cloud SWR, AWS ECR, Google Artifact Registry, Tencent TCR, and self-hosted registries, with ergonomic target shorthands and one-command `gh` CLI secret + workflow dispatch.
 
-- Repository: https://github.com/coinwive/docker-sync
-- Official Website: https://coinwive.github.io/docker-sync-site/
-- Full AI Prompt & CLI Specification: [llm.txt](https://raw.githubusercontent.com/coinwive/docker-sync/main/llm.txt)
-- English Documentation: [README.md](https://raw.githubusercontent.com/coinwive/docker-sync/main/README.md)
-- Chinese Documentation: [README.zh-CN.md](https://raw.githubusercontent.com/coinwive/docker-sync/main/README.zh-CN.md)
+- Repository: https://github.com/ocisail/ocisail
+- Official Website: https://ocisail.github.io/
+- Full AI Prompt & CLI Specification: [llm.txt](https://raw.githubusercontent.com/ocisail/ocisail/main/llm.txt)
+- English Documentation: [README.md](https://raw.githubusercontent.com/ocisail/ocisail/main/README.md)
+- Chinese Documentation: [README.zh-CN.md](https://raw.githubusercontent.com/ocisail/ocisail/main/README.zh-CN.md)
 
 ## Quick Commands
 
-- Validate mappings (dry-run): `docker-sync plan -r dockerhub -n <user> --naming leaf clickhouse:26.9 apache/kafka:4.4.0`
-- Trigger GitHub Actions with encrypted secret update: `printf '%s' "$PASS" | docker-sync dispatch -R coinwive/docker-sync -r swr:cn-east-3 -n <org> -u <user> --password-stdin clickhouse:26.9`
-- Trigger without building Rust locally: `printf '%s' "$PASS" | ./scripts/gh-sync.sh -R coinwive/docker-sync -r acr:cn-shanghai -n <ns> -u <user> --password-stdin "apache/kafka:4.4.0 => kafka"`
+- Validate mappings (dry-run): `ocisail plan --registry dockerhub --namespace <user> --naming leaf clickhouse:26.9 apache/kafka:4.4.0`
+- Trigger GitHub Actions with encrypted secret update: `printf '%s' "$PASS" | ocisail dispatch --github-repo ocisail/ocisail --registry acr:cn-shanghai --namespace online --naming leaf --profile ALIYUN --username <user> --password-stdin --watch registry.k8s.io/kubectl:v1.32.0`
+- Trigger without building Rust locally: `printf '%s' "$PASS" | ./scripts/gh-sync.sh --github-repo ocisail/ocisail --registry swr:cn-east-3 --namespace <org> --username <user> --password-stdin "apache/kafka:4.4.0 => kafka"`
