@@ -1,6 +1,6 @@
 # ocisail
 
-[English](./README.md) | 简体中文 | [官方网站](https://ocisail.github.io/) | [AI 提示词 (`llm.txt`)](./llm.txt)
+[English](./README.md) | 简体中文 | [官方网站](https://ocisail.github.io/) | [AI 提示词 (`llms.txt`)](./llms.txt)
 
 [![CI](https://github.com/ocisail/ocisail/actions/workflows/ci.yml/badge.svg)](https://github.com/ocisail/ocisail/actions/workflows/ci.yml)
 [![Sync Workflow](https://github.com/ocisail/ocisail/actions/workflows/sync.yml/badge.svg)](https://github.com/ocisail/ocisail/actions/workflows/sync.yml)
@@ -173,9 +173,9 @@ cargo clippy --all-targets -- -W clippy::all -W clippy::pedantic -D warnings
 cargo test
 ```
 
-## AI 助手上下文提示词（`llm.txt`）
+## AI 助手上下文提示词（`llms.txt`）
 
-仓库根目录内置了专为大语言模型与 AI 编程助手准备的上下文规范文件 [`llm.txt`](./llm.txt)（同时提供 [`llms.txt`](./llms.txt)）。将其提供给任意 AI 助手，即可让 AI 自动为你生成经过校验的 `ocisail` 同步指令与映射配置。
+仓库根目录内置了专为大语言模型与 AI 编程助手准备的上下文规范文件 [`llms.txt`](./llms.txt)。将其提供给任意 AI 助手，即可让 AI 自动为你生成经过校验的 `ocisail` 同步指令与映射配置。
 
 ## 开源协议
 

@@ -1,6 +1,6 @@
 # ocisail
 
-English | [简体中文](./README.zh-CN.md) | [Official Website](https://ocisail.github.io/) | [AI Prompt (`llm.txt`)](./llm.txt)
+English | [简体中文](./README.zh-CN.md) | [Official Website](https://ocisail.github.io/) | [AI Prompt (`llms.txt`)](./llms.txt)
 
 [![CI](https://github.com/ocisail/ocisail/actions/workflows/ci.yml/badge.svg)](https://github.com/ocisail/ocisail/actions/workflows/ci.yml)
 [![Sync Workflow](https://github.com/ocisail/ocisail/actions/workflows/sync.yml/badge.svg)](https://github.com/ocisail/ocisail/actions/workflows/sync.yml)
@@ -175,7 +175,7 @@ cargo test
 
 ## AI & LLM Integration
 
-An AI-ready reference prompt and command specification is bundled in [`llm.txt`](./llm.txt) (and [`llms.txt`](./llms.txt)). Paste it or point your AI coding assistant to it so it can generate validated `ocisail` commands and shorthand rules automatically.
+An AI-ready reference prompt and command specification is bundled in [`llms.txt`](./llms.txt). Paste it or point your AI coding assistant to it so it can generate validated `ocisail` commands and shorthand rules automatically.
 
 ## License
 
