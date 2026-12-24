@@ -1,28 +1,202 @@
-name: Sync Docker Images
+name: Sync Container Images
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Source images or shorthand rules (e.g. 'clickhouse:26.9; apache/kafka:4.4.0 => kafka'). Empty = images.txt"
+        required: false
+        type: string
+      registry:
+        description: "Target registry domain or preset (dockerhub, ghcr, quay, acr:cn-shanghai, swr:cn-east-3, harbor.example.com)"
+        required: false
+        type: string
+      namespace:
+        description: "Target namespace / organization / Docker Hub username"
+        required: false
+        type: string
+      repository:
+        description: "Target image name override (optional; empty = reuse source image name)"
+        required: false
+        type: string
+      tag:
+        description: "Target tag override (optional; empty = reuse source image tag)"
+        required: false
+        type: string
+      naming:
+        description: "Repository path mapping strategy when reusing source image name"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - flatten
+          - leaf
+          - preserve
+      platforms:
+        description: "Target architectures ('auto' detects available amd64/arm64 without failing on single-arch)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - linux/amd64,linux/arm64
+          - linux/amd64
+          - linux/arm64
+          - all
+      secret_profile:
+        description: "Stored GitHub Secret profile (DEFAULT -> REGISTRY_USERNAME / REGISTRY_PASSWORD)"
+        required: false
+        default: "DEFAULT"
+        type: choice
+        options:
+          - DEFAULT
+          - DOCKERHUB
+          - GHCR
+          - ALIYUN
+          - HUAWEI
+          - HARBOR
+          - CUSTOM
+      username:
+        description: "Temporary target username override (optional; prefer 'docker-sync dispatch' on public repos)"
+        required: false
+        type: string
+      password:
+        description: "Temporary target password/token override (optional; auto-masked; prefer 'docker-sync dispatch' on public repos)"
+        required: false
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - "images.txt"
+
+permissions:
+  contents: read
 
 jobs:
   sync:
+    name: Multi-Arch Registry Sync
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Rust
+      - name: Set up stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
 
-      - name: Docker login Aliyun
-        run: echo "${{ secrets.ALIYUN_PASSWORD }}" | docker login --username="${{ secrets.ALIYUN_USERNAME }}" registry.${{ secrets.ALIYUN_REGION }}.aliyuncs.com --password-stdin
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
 
-      - name: Aliyun Docker hub curl
-        run: curl -v https://registry.cn-shanghai.aliyuncs.com/v2/
+      - name: Build docker-sync release binary
+        run: cargo build --release --locked
 
-      - name: Run Rust sync tool
+      - name: Execute universal image sync
+        # Security note: `inputs.password` is intentionally NEVER referenced in YAML `env:` or `run:`
+        # expressions so GitHub Actions never prints it in the collapsible step header prior to masking.
         env:
-          ALIYUN_REGION: ${{ secrets.ALIYUN_REGION }}
-          ALIYUN_NAMESPACE: ${{ secrets.ALIYUN_NAMESPACE }}
-        run: cargo run --release
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_IMAGES: ${{ inputs.images }}
+          INPUT_REGISTRY: ${{ inputs.registry }}
+          INPUT_NAMESPACE: ${{ inputs.namespace }}
+          INPUT_REPOSITORY: ${{ inputs.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_NAMING: ${{ inputs.naming }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+          INPUT_PROFILE: ${{ inputs.secret_profile }}
+
+          # Default / generic target configuration from Repository Variables or Secrets
+          FALLBACK_REGISTRY: ${{ vars.REGISTRY_DOMAIN || secrets.REGISTRY_DOMAIN }}
+          FALLBACK_NAMESPACE: ${{ vars.REGISTRY_NAMESPACE || secrets.REGISTRY_NAMESPACE }}
+          HUAWEI_REGION: ${{ vars.HUAWEI_REGION || secrets.HUAWEI_REGION || secrets.SWR_REGION }}
+          HUAWEI_ORGANIZATION: ${{ vars.HUAWEI_ORGANIZATION || secrets.HUAWEI_ORGANIZATION || secrets.SWR_ORGANIZATION }}
+          ALIYUN_REGION: ${{ vars.ALIYUN_REGION || secrets.ALIYUN_REGION }}
+          ALIYUN_NAMESPACE: ${{ vars.ALIYUN_NAMESPACE || secrets.ALIYUN_NAMESPACE }}
+
+          # Optional private source registry credentials
+          SOURCE_REGISTRY: ${{ vars.SOURCE_REGISTRY || secrets.SOURCE_REGISTRY }}
+          SOURCE_USERNAME: ${{ secrets.SOURCE_USERNAME }}
+          SOURCE_PASSWORD: ${{ secrets.SOURCE_PASSWORD }}
+
+          # Named encrypted Secret profiles
+          SECRET_DEFAULT_USER: ${{ secrets.REGISTRY_USERNAME }}
+          SECRET_DEFAULT_PASS: ${{ secrets.REGISTRY_PASSWORD }}
+          SECRET_DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME || secrets.DOCKER_USERNAME }}
+          SECRET_DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_PASSWORD || secrets.DOCKER_PASSWORD }}
+          SECRET_GHCR_USER: ${{ secrets.GHCR_USERNAME || github.actor }}
+          SECRET_GHCR_PASS: ${{ secrets.GHCR_PASSWORD || secrets.GHCR_TOKEN }}
+          SECRET_ALIYUN_USER: ${{ secrets.ALIYUN_USERNAME }}
+          SECRET_ALIYUN_PASS: ${{ secrets.ALIYUN_PASSWORD }}
+          SECRET_HUAWEI_USER: ${{ secrets.HUAWEI_USERNAME || secrets.SWR_USERNAME }}
+          SECRET_HUAWEI_PASS: ${{ secrets.HUAWEI_PASSWORD || secrets.SWR_PASSWORD }}
+          SECRET_HARBOR_USER: ${{ secrets.HARBOR_USERNAME }}
+          SECRET_HARBOR_PASS: ${{ secrets.HARBOR_PASSWORD }}
+          SECRET_CUSTOM_USER: ${{ secrets.CUSTOM_USERNAME }}
+          SECRET_CUSTOM_PASS: ${{ secrets.CUSTOM_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          RAW_USER=""
+          RAW_PASS=""
+          if [[ -f "${GITHUB_EVENT_PATH:-}" ]]; then
+            RAW_USER="$(jq -r '.inputs.username // empty' "$GITHUB_EVENT_PATH")"
+            RAW_PASS="$(jq -r '.inputs.password // empty' "$GITHUB_EVENT_PATH")"
+            if [[ -n "$RAW_PASS" ]]; then
+              printf '::add-mask::%s\n' "$RAW_PASS"
+              # Scrub plaintext password from the runner event payload file on disk
+              TMP_EVENT="$(mktemp)"
+              jq 'if .inputs and .inputs.password then .inputs.password = "***" else . end' "$GITHUB_EVENT_PATH" > "$TMP_EVENT"
+              mv "$TMP_EVENT" "$GITHUB_EVENT_PATH"
+            fi
+          fi
+
+          PROFILE="${INPUT_PROFILE:-DEFAULT}"
+          PROFILE_USER_VAR="SECRET_${PROFILE}_USER"
+          PROFILE_PASS_VAR="SECRET_${PROFILE}_PASS"
+
+          EFFECTIVE_USER="${RAW_USER:-${!PROFILE_USER_VAR:-}}"
+          EFFECTIVE_PASS="${RAW_PASS:-${!PROFILE_PASS_VAR:-}}"
+
+          # Legacy fallback when push trigger fires with vendor-specific secrets
+          if [[ -z "$EFFECTIVE_USER" && -z "$EFFECTIVE_PASS" ]]; then
+            if [[ -n "${SECRET_DEFAULT_USER:-}" && -n "${SECRET_DEFAULT_PASS:-}" ]]; then
+              EFFECTIVE_USER="$SECRET_DEFAULT_USER"
+              EFFECTIVE_PASS="$SECRET_DEFAULT_PASS"
+            elif [[ -n "${HUAWEI_REGION:-}" && -n "${SECRET_HUAWEI_USER:-}" ]]; then
+              EFFECTIVE_USER="$SECRET_HUAWEI_USER"
+              EFFECTIVE_PASS="$SECRET_HUAWEI_PASS"
+            elif [[ -n "${ALIYUN_REGION:-}" && -n "${SECRET_ALIYUN_USER:-}" ]]; then
+              EFFECTIVE_USER="$SECRET_ALIYUN_USER"
+              EFFECTIVE_PASS="$SECRET_ALIYUN_PASS"
+            fi
+          fi
+
+          export REGISTRY_DOMAIN="${INPUT_REGISTRY:-${FALLBACK_REGISTRY:-}}"
+          export REGISTRY_NAMESPACE="${INPUT_NAMESPACE:-${FALLBACK_NAMESPACE:-}}"
+          export REGISTRY_REPO="${INPUT_REPOSITORY:-}"
+          export REGISTRY_TAG="${INPUT_TAG:-}"
+          export SYNC_NAMING="${INPUT_NAMING:-auto}"
+          export SYNC_PLATFORMS="${INPUT_PLATFORMS:-auto}"
+          export SYNC_IMAGES="${INPUT_IMAGES:-}"
+          export SYNC_CLEANUP="true"
+
+          # On automated push to `images.txt`, skip gracefully if this public/fork repo has no target configured yet
+          if [[ "$EVENT_NAME" == "push" && -z "$REGISTRY_DOMAIN" && -z "${HUAWEI_REGION:-}" && -z "${ALIYUN_REGION:-}" ]]; then
+            echo "No default target registry configured in Variables/Secrets for push event; skipping automated sync."
+            echo "Use 'docker-sync dispatch' or manual 'Run workflow' to sync on demand."
+            exit 0
+          fi
+
+          if [[ -n "$EFFECTIVE_USER" && -n "$EFFECTIVE_PASS" ]]; then
+            printf '%s\n' "$EFFECTIVE_PASS" | ./target/release/docker-sync sync \
+              --username "$EFFECTIVE_USER" \
+              --password-stdin
+          else
+            ./target/release/docker-sync sync
+          fi
+
+      - name: Clean up Docker credentials
+        if: always()
+        run: rm -f "$HOME/.docker/config.json"

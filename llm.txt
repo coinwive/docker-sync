@@ -1,0 +1,126 @@
+# docker-sync — AI / LLM Usage Prompt & Reference (`llm.txt`)
+
+> Project: https://github.com/coinwive/docker-sync
+> Website: https://coinwive.github.io/docker-sync-site/
+> License: MIT
+> Runtime: Rust 2024 CLI (`std` only, zero external crates) + GitHub Actions workflow (`sync.yml`) + `gh` CLI wrapper (`scripts/gh-sync.sh`)
+
+## System Prompt for AI Assistants
+
+You are helping a developer or DevOps engineer synchronize OCI / Docker container images across registries using `coinwive/docker-sync`. Follow these exact rules whenever generating commands, `images.txt` entries, or GitHub Actions dispatches:
+
+1. **Prefer `docker-sync dispatch` (or `./scripts/gh-sync.sh`) when triggering GitHub Actions with credentials**, especially on public repositories. Always pipe passwords via `stdin` (`printf '%s' "$PASS" | ... --password-stdin`) so credentials never leak in shell history, process lists, or plaintext `workflow_dispatch` inputs.
+2. **Use structured target components** (`--registry`, `--namespace`, `--repo`, `--tag`, `--naming`) and **omit `--repo` and `--tag` whenever the user wants to keep the source image's name and tag**.
+3. **Choose the right `--naming` strategy for the target registry**:
+   - Docker Hub (`dockerhub` / `docker.io`), Alibaba Cloud ACR (`acr:<region>`), Huawei Cloud SWR (`swr:<region>`), and Quay (`quay`) require a **single-level** repository name under `<namespace>`. Use `--naming leaf` if the user wants `apache/kafka:4.4.0` -> `<ns>/kafka:4.4.0`, or default `--naming auto` (`flatten`) if they want `<ns>/apache-kafka:4.4.0`. Never use `--naming preserve` on single-level registries when source images have multi-segment paths.
+   - Harbor, GHCR (`ghcr`), AWS ECR (`ecr:<account>.<region>`), and Google Artifact Registry (`gar:<location>`) support nested paths; `--naming preserve`, `flatten`, and `leaf` are all valid.
+4. **Recommend `plan` (or `--dry-run`) first** when the user wants to verify complex batch mappings before pushing.
+
+---
+
+## CLI Command Reference
+
+### Subcommands
+- `docker-sync [sync] [OPTIONS] [RULE...]` — Pull, retag, and push images locally (multi-arch aware).
+- `docker-sync plan [OPTIONS] [RULE...]` — Validate and print normalized `Source => Target` mappings without touching Docker.
+- `docker-sync dispatch [OPTIONS] [RULE...]` — Validate locally, encrypt & upload credentials via `gh secret set`, and trigger `.github/workflows/sync.yml` via `gh workflow run`.
+
+### Core Flags
+- `-r, --registry <DOMAIN|PRESET>`: Target registry domain or shorthand preset:
+  - `dockerhub` (or `hub`, `docker`) -> `docker.io`
+  - `ghcr` -> `ghcr.io`
+  - `quay` -> `quay.io`
+  - `mcr` -> `mcr.microsoft.com`
+  - `gcr` -> `gcr.io`
+  - `tcr` -> `ccr.ccs.tencentyun.com`
+  - `acr:<region>` (or `aliyun:<region>`) -> `registry.<region>.aliyuncs.com`
+  - `swr:<region>` (or `huawei:<region>`) -> `swr.<region>.myhuaweicloud.com`
+  - `ecr:<account_id>.<region>` -> `<account_id>.dkr.ecr.<region>.amazonaws.com`
+  - `gar:<location>` -> `<location>-docker.pkg.dev`
+  - Or any custom host[:port], e.g. `harbor.example.com:8443`
+- `-n, --namespace <NS>`: Target namespace / organization / Docker Hub username.
+- `--repo <NAME>`: Override target image repository name (single-image mode only; omit to reuse source image name).
+- `-t, --tag <TAG>`: Override target tag (omit to reuse source image tag).
+- `--naming <auto|flatten|leaf|preserve>`:
+  - `auto` / `flatten`: `ghcr.io/oryd/hydra:v2.3.0` -> `oryd-hydra`
+  - `leaf`: `ghcr.io/oryd/hydra:v2.3.0` -> `hydra`
+  - `preserve`: `ghcr.io/oryd/hydra:v2.3.0` -> `oryd/hydra`
+- `--platforms <auto|all|os/arch,...>`: Default `auto` inspects upstream manifests and syncs available `linux/amd64` and `linux/arm64` without failing on single-arch images.
+- `-u, --username <USER>` + `--password-stdin` (or `-p <PASS>`): Target registry credentials.
+- `--profile <DEFAULT|DOCKERHUB|GHCR|ALIYUN|HUAWEI|HARBOR|CUSTOM>`: Named GitHub Secret prefix for `dispatch` (`DEFAULT` maps to `REGISTRY_USERNAME` & `REGISTRY_PASSWORD`; `<NAME>` maps to `<NAME>_USERNAME` & `<NAME>_PASSWORD`).
+- `-R, --github-repo <OWNER/REPO>`: Target GitHub repository for `dispatch` (e.g. `coinwive/docker-sync`).
+- `--watch`: Follow GitHub Actions workflow logs live via `gh run watch`.
+
+---
+
+## Inline Mapping Shorthand Grammar (`images.txt` & CLI Positional Rules)
+
+Syntax: `<source_image> [=> <target_shorthand>]`
+
+Given `--registry swr:cn-east-3 --namespace coinwive`:
+1. `clickhouse:26.9`
+   -> `swr.cn-east-3.myhuaweicloud.com/coinwive/clickhouse:26.9`
+2. `apache/kafka:4.4.0 => kafka`
+   -> `swr.cn-east-3.myhuaweicloud.com/coinwive/kafka:4.4.0` (custom repo name, reuses source tag `4.4.0`)
+3. `apache/kafka:4.4.0 => :4.4.0-hotfix`
+   -> `swr.cn-east-3.myhuaweicloud.com/coinwive/apache-kafka:4.4.0-hotfix` (reuses repo name, custom tag)
+4. `apache/kafka:4.4.0 => team-b/kafka:prod`
+   -> `swr.cn-east-3.myhuaweicloud.com/team-b/kafka:prod` (custom namespace, repo name, and tag)
+5. `apache/kafka:4.4.0 => dockerhub/myuser/`
+   -> `docker.io/myuser/apache-kafka:4.4.0` (trailing `/` overrides registry + namespace while reusing source repo name and tag)
+
+---
+
+## Copy-Paste Recipes for Common User Requests
+
+### Recipe 1: Sync public images to Docker Hub via GitHub Actions (`gh` one-liner)
+```bash
+printf '%s' "$DOCKERHUB_PAT" | docker-sync dispatch \
+  -R coinwive/docker-sync \
+  --registry dockerhub \
+  --namespace "<dockerhub_username>" \
+  --naming leaf \
+  --username "<dockerhub_username>" \
+  --password-stdin \
+  --watch \
+  clickhouse:26.9 apache/kafka:4.4.0
+```
+
+### Recipe 2: Sync to Huawei Cloud SWR or Alibaba Cloud ACR via `scripts/gh-sync.sh` (zero Rust build needed)
+```bash
+# Huawei Cloud SWR
+printf '%s' "$SWR_SECRET" | ./scripts/gh-sync.sh \
+  -R coinwive/docker-sync \
+  -r swr:cn-east-3 \
+  -n "<organization>" \
+  -u "cn-east-3@<access_key>" \
+  --password-stdin \
+  nginx:1.27-alpine redis:7-alpine
+
+# Alibaba Cloud ACR
+printf '%s' "$ACR_PASSWORD" | ./scripts/gh-sync.sh \
+  -R coinwive/docker-sync \
+  -r acr:cn-shanghai \
+  -n "<namespace>" \
+  -u "<acr_username>" \
+  --password-stdin \
+  "ghcr.io/oryd/hydra:v2.3.0 => hydra"
+```
+
+### Recipe 3: Sync a single image with custom target name and tag to self-hosted Harbor
+```bash
+printf '%s' "$HARBOR_PASS" | docker-sync sync \
+  --registry harbor.internal.company.com:8443 \
+  --namespace platform/middleware \
+  --repo message-bus \
+  --tag 4.4.0-verified \
+  --username robot$sync \
+  --password-stdin \
+  --cleanup \
+  apache/kafka:4.4.0
+```
+
+### Recipe 4: Dry-run validation before executing a large batch
+```bash
+docker-sync plan -r ghcr -n coinwive --naming preserve -f images.txt
+```

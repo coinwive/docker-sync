@@ -1,118 +1,168 @@
 # docker-sync
 
-一个用于批量同步 Docker 镜像到华为云容器镜像服务（SWR）的 Rust 工具。
+English | [简体中文](./README.zh-CN.md) | [Official Website](https://coinwive.github.io/docker-sync-site/) | [AI Prompt (`llm.txt`)](./llm.txt)
 
-## 功能特性
+[![CI](https://github.com/coinwive/docker-sync/actions/workflows/ci.yml/badge.svg)](https://github.com/coinwive/docker-sync/actions/workflows/ci.yml)
+[![Sync Workflow](https://github.com/coinwive/docker-sync/actions/workflows/sync.yml/badge.svg)](https://github.com/coinwive/docker-sync/actions/workflows/sync.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-2024%20%7C%20zero--deps-orange.svg)](./Cargo.toml)
 
-- 批量同步 Docker Hub、GHCR 等公共仓库的镜像到华为云 SWR
-- 自动解析并规范化镜像名称（支持多级路径）
-- 自动移除 registry 前缀（如 `ghcr.io`、`docker.io`）
-- 将多级路径转换为单级仓库名（SWR 组织下的单级镜像名）
-- 自动转换为小写格式
-- 保留镜像 tag
-- 支持多架构构建与同步（AMD64 / ARM64 multi-arch manifest）
-- 支持注释和空行（在 `images.txt` 中）
+**`docker-sync`** is a zero-dependency Rust CLI and GitHub Actions engine for synchronizing multi-architecture OCI / Docker container images across **any** registry—Docker Hub, GitHub Container Registry (GHCR), Quay.io, Harbor, Alibaba Cloud ACR, Huawei Cloud SWR, AWS ECR, Google Artifact Registry, Tencent Cloud TCR, and self-hosted registries.
 
-## 使用方法
+It solves two daily operational pain points:
+1. **Zero-UI Target Switching (`docker-sync dispatch` / `gh`)**: Switch target registries, namespaces, and credentials on the fly from your terminal or GitHub Actions `workflow_dispatch` form—no more clicking through GitHub Settings → Secrets every time your destination changes.
+2. **Strict Normalization with Ergonomic Shorthands**: Cleanly separate **Registry Domain**, **Namespace**, **Image Name**, and **Tag** with strict OCI validation, while letting you omit redundant fields so image names and tags are automatically inherited from the source image.
 
-### 本地使用
+---
 
-1. **配置环境变量**
+## Key Capabilities
 
-```bash
-export HUAWEI_REGION="cn-east-3"
-export HUAWEI_ORGANIZATION="your-organization"
-```
+- **Universal Registry Support**: Pull from and push to Docker Hub (`docker.io`), GHCR (`ghcr.io`), Quay, MCR, GCR/GAR, AWS ECR, Alibaba Cloud ACR, Huawei Cloud SWR, Tencent TCR, Harbor, or any OCI Distribution v2 endpoint.
+- **Adaptive Multi-Architecture Sync**: Automatically inspects upstream manifests (`linux/amd64`, `linux/arm64`, `linux/arm/v7`, etc.). Multi-arch images are merged into a unified manifest list (`docker manifest create --amend`); single-arch upstream images degrade gracefully without crashing on missing architectures.
+- **One-Command GitHub Actions Dispatch**: Built-in `docker-sync dispatch` (and `./scripts/gh-sync.sh`) pre-validates mappings locally, encrypts credentials via `gh secret set` over `stdin`, and triggers remote GitHub Actions runs in one command.
+- **Structured `workflow_dispatch` Form**: Trigger ad-hoc syncs from the GitHub Actions web UI with dedicated fields for `registry`, `namespace`, `repository`, `tag`, `naming`, `platforms`, `secret_profile`, and auto-masked temporary credentials.
+- **Production Hardened**: Automatic exponential backoff retries on transient network errors, per-image local disk cleanup (`--cleanup`) to prevent CI runner disk exhaustion, batch fault isolation with summary reports, and `--dry-run` (`plan`) previews.
+- **Zero External Crate Dependencies**: Pure Rust `std` implementation—compiles in under a second with zero supply-chain bloat.
 
-> 注：也可以使用 `SWR_REGION` 和 `SWR_ORGANIZATION`。
+---
 
-2. **登录华为云 SWR**
+## Quick Start
 
-根据华为云容器镜像服务控制台提供的登录指令进行登录：
+### 1. Trigger Remote Sync via GitHub CLI (`gh`) — Recommended
 
-```bash
-docker login -u <username> -p <password> swr.<region>.myhuaweicloud.com
-```
-
-例如：
-```bash
-docker login -u cn-east-3@XXXXXX -p XXXXXX swr.cn-east-3.myhuaweicloud.com
-```
-
-3. **编辑 images.txt**
-
-在 `images.txt` 中添加需要同步的镜像，每行一个：
-
-```txt
-oryd/hydra:v2.3.0
-# 这是注释
-nginx:latest
-ghcr.io/user/repo:v1.0
-```
-
-4. **运行同步工具**
+Never open the GitHub Secrets web page again. Switch destinations and credentials in a single terminal command:
 
 ```bash
-cargo run --release
+# Example A: Sync to Docker Hub, reusing source image short names and tags
+printf '%s' "$DOCKERHUB_TOKEN" | cargo run --release -- dispatch \
+  --registry dockerhub \
+  --namespace myuser \
+  --naming leaf \
+  --username myuser \
+  --password-stdin \
+  clickhouse:26.9 apache/kafka:4.4.0
+
+# Example B: Sync to Huawei Cloud SWR using preset shorthand
+printf '%s' "$SWR_PASSWORD" | cargo run --release -- dispatch \
+  --registry swr:cn-east-3 \
+  --namespace prod-org \
+  --username "cn-east-3@AK_EXAMPLE" \
+  --password-stdin \
+  ghcr.io/oryd/hydra:v2.3.0
+
+# Example C: Without compiling Rust locally, use the bundled gh wrapper script
+printf '%s' "$ACR_PASSWORD" | ./scripts/gh-sync.sh \
+  -r acr:cn-shanghai -n team-core -u "$ACR_USER" --password-stdin --watch \
+  "apache/kafka:4.4.0 => kafka"
 ```
 
-### GitHub Actions
+> **Why `dispatch` is safer on public repositories**: Credentials are encrypted locally on your machine via `gh secret set` (LibSodium) before reaching GitHub, and only normalized image parameters are sent to `gh workflow run`.
 
-项目包含专属的 GitHub Actions workflow（`.github/workflows/huawei-sync.yml`）：
-- 支持在 Actions 页面手动触发执行同步
-- 当向 `huawei` 分支推送且 `images.txt` 变更时会自动触发同步
+### 2. Trigger Manually in GitHub Actions Web UI (`workflow_dispatch`)
 
-**所需 Secrets：**
+Open **Actions → Sync Container Images → Run workflow** and fill out the structured fields:
 
-- `HUAWEI_USERNAME`（或 `SWR_USERNAME`）: 华为云 SWR 登录用户名（如 `cn-east-3@...`）
-- `HUAWEI_PASSWORD`（或 `SWR_PASSWORD`）: 华为云 SWR 登录密码 / 临时登录指令中的密码
-- `HUAWEI_REGION`（或 `SWR_REGION`）: 华为云地域代码（如 `cn-east-3`）
-- `HUAWEI_ORGANIZATION`（或 `SWR_ORGANIZATION`）: 华为云 SWR 组织名称
+| Input Field | Required | Example | Behavior When Omitted |
+| :--- | :---: | :--- | :--- |
+| `images` | No | `clickhouse:26.9; apache/kafka:4.4.0 => kafka` | Reads repository [`images.txt`](./images.txt) |
+| `registry` | Yes* | `dockerhub`, `ghcr`, `acr:cn-shanghai`, `swr:cn-east-3`, `harbor.company.com` | Falls back to `REGISTRY_DOMAIN` variable/secret |
+| `namespace` | Registry-dependent | `coinwive` | Falls back to `REGISTRY_NAMESPACE` |
+| `repository` | No | `custom-kafka` | **Reuses source image name** (via `naming` strategy) |
+| `tag` | No | `4.4.0-prod` | **Reuses source image tag** (`latest` if untagged) |
+| `naming` | No | `auto` / `flatten` / `leaf` / `preserve` | `auto` (`flatten`: `apache/kafka` → `apache-kafka`) |
+| `platforms` | No | `auto` / `linux/amd64,linux/arm64` / `all` | `auto` (syncs available `amd64` + `arm64`) |
+| `secret_profile` | No | `DEFAULT`, `DOCKERHUB`, `GHCR`, `ALIYUN`, `HUAWEI`, `HARBOR` | `DEFAULT` (`REGISTRY_USERNAME` / `REGISTRY_PASSWORD`) |
+| `username` / `password` | No | Temporary registry credentials | Uses the selected `secret_profile` secrets |
 
-在 GitHub 仓库设置中添加上述 secrets 后，即可通过 Actions 页面手动触发同步。
-
-## 镜像名称转换规则
-
-工具会自动转换镜像名称以符合华为云 SWR 规范：
-
-| 源镜像 | 目标镜像 (SWR) |
-|--------|----------------|
-| `oryd/hydra:v2.3.0` | `swr.{region}.myhuaweicloud.com/{organization}/oryd-hydra:v2.3.0` |
-| `ghcr.io/user/repo:v1.0` | `swr.{region}.myhuaweicloud.com/{organization}/user-repo:v1.0` |
-| `nginx:latest` | `swr.{region}.myhuaweicloud.com/{organization}/nginx:latest` |
-
-**转换说明：**
-
-- 移除 registry 主机名前缀（如 `ghcr.io`、`docker.io`）
-- 将路径中的 `/` 替换为 `-`
-- 全部转为小写
-- 保留原始 tag
-
-## 环境变量
-
-| 变量名 | 必需 | 说明 |
-|--------|------|------|
-| `HUAWEI_REGION` / `SWR_REGION` | 是 | 华为云地域代码（如 `cn-east-3`） |
-| `HUAWEI_ORGANIZATION` / `SWR_ORGANIZATION` | 是 | 华为云 SWR 组织名称 |
-
-## 构建与安装
+### 3. Run Locally via CLI
 
 ```bash
-# 编译
-cargo build --release
+# Preview normalized Source -> Target mappings without pulling or pushing
+cargo run --release -- plan \
+  --registry dockerhub \
+  --namespace coinwive \
+  --naming leaf \
+  clickhouse:26.9 ghcr.io/oryd/hydra:v2.3.0
 
-# 安装
+# Execute local multi-arch sync
+printf '%s' "$REGISTRY_PASSWORD" | cargo run --release -- sync \
+  --registry ghcr \
+  --namespace coinwive \
+  --username coinwive \
+  --password-stdin \
+  --cleanup
+```
+
+---
+
+## Registry Shorthand Presets
+
+You can pass any standard domain (`harbor.example.com:8443`) or use built-in presets:
+
+| Preset Shorthand | Expanded Canonical Registry Domain | Hierarchy Rule |
+| :--- | :--- | :--- |
+| `dockerhub` / `hub` / `docker` | `docker.io` | `<namespace>/<single-repo>:<tag>` |
+| `ghcr` | `ghcr.io` | `<namespace>/<repo-path>:<tag>` |
+| `quay` | `quay.io` | `<namespace>/<single-repo>:<tag>` |
+| `acr:<region>` / `aliyun:<region>` | `registry.<region>.aliyuncs.com` | `<namespace>/<single-repo>:<tag>` |
+| `swr:<region>` / `huawei:<region>` | `swr.<region>.myhuaweicloud.com` | `<organization>/<single-repo>:<tag>` |
+| `ecr:<account>.<region>` | `<account>.dkr.ecr.<region>.amazonaws.com` | `[<namespace>/]<repo-path>:<tag>` |
+| `gar:<location>` | `<location>-docker.pkg.dev` | `<project>/<repo>/<image>:<tag>` |
+| `tcr` | `ccr.ccs.tencentyun.com` | `<namespace>/<single-repo>:<tag>` |
+
+---
+
+## Image Name & Tag Shorthand Rules
+
+Assume global flags `--registry swr:cn-east-3 --namespace coinwive`:
+
+| Rule (`images.txt` or CLI argument) | Resolved Target Image | What Was Reused? |
+| :--- | :--- | :--- |
+| `nginx` | `swr.cn-east-3.myhuaweicloud.com/coinwive/nginx:latest` | Registry, namespace, name (`nginx`), implicit `latest` |
+| `apache/kafka:4.4.0` | `swr.cn-east-3.myhuaweicloud.com/coinwive/apache-kafka:4.4.0` | Registry, namespace, flattened name, source tag `4.4.0` |
+| `apache/kafka:4.4.0` *(with `--naming leaf`)* | `swr.cn-east-3.myhuaweicloud.com/coinwive/kafka:4.4.0` | Registry, namespace, short leaf name `kafka`, tag `4.4.0` |
+| `apache/kafka:4.4.0 => kafka` | `swr.cn-east-3.myhuaweicloud.com/coinwive/kafka:4.4.0` | Registry, namespace, source tag `4.4.0` |
+| `apache/kafka:4.4.0 => :4.4.0-prod` | `swr.cn-east-3.myhuaweicloud.com/coinwive/apache-kafka:4.4.0-prod` | Registry, namespace, source image name |
+| `apache/kafka:4.4.0 => infra/kafka:prod` | `swr.cn-east-3.myhuaweicloud.com/infra/kafka:prod` | Registry only |
+| `apache/kafka:4.4.0 => dockerhub/myuser/` | `docker.io/myuser/apache-kafka:4.4.0` | Trailing `/` reuses both source image name and source tag |
+| `ghcr.io/org/app@sha256:0123456789ab...` | `swr.cn-east-3.myhuaweicloud.com/coinwive/org-app:sha256-0123456789ab` | Deterministic digest tag (never clobbers `:latest`) |
+
+---
+
+## Named Secret Profiles (Multi-Registry Switching Without Re-Entering Credentials)
+
+Store credentials once in GitHub Actions Secrets for your frequent registries, then switch profiles with `--profile <NAME>` or the `secret_profile` dropdown:
+
+| Profile Name | Username Secret | Password / Token Secret |
+| :--- | :--- | :--- |
+| `DEFAULT` | `REGISTRY_USERNAME` | `REGISTRY_PASSWORD` |
+| `DOCKERHUB` | `DOCKERHUB_USERNAME` (or `DOCKER_USERNAME`) | `DOCKERHUB_PASSWORD` (or `DOCKER_PASSWORD`) |
+| `GHCR` | `GHCR_USERNAME` (defaults to `github.actor`) | `GHCR_PASSWORD` (or `GHCR_TOKEN`) |
+| `ALIYUN` | `ALIYUN_USERNAME` | `ALIYUN_PASSWORD` |
+| `HUAWEI` | `HUAWEI_USERNAME` (or `SWR_USERNAME`) | `HUAWEI_PASSWORD` (or `SWR_PASSWORD`) |
+| `HARBOR` | `HARBOR_USERNAME` | `HARBOR_PASSWORD` |
+| `CUSTOM` | `CUSTOM_USERNAME` | `CUSTOM_PASSWORD` |
+
+Legacy environment variables (`HUAWEI_REGION`, `HUAWEI_ORGANIZATION`, `SWR_REGION`, `SWR_ORGANIZATION`, `ALIYUN_REGION`, `ALIYUN_NAMESPACE`) remain **100% backward-compatible**.
+
+---
+
+## Installation & Verification
+
+```bash
+# Install binary locally
 cargo install --path .
+
+# Run full formatting, pedantic lint, and unit test suite
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -W clippy::all -W clippy::pedantic -D warnings
+cargo test
 ```
 
-## 注意事项
+## AI & LLM Integration
 
-- 确保已安装 Docker 并已登录华为云 SWR
-- 确保在华为云 SWR 控制台已创建对应的组织（Organization）
-- 确保 `images.txt` 文件存在于项目根目录
-- 同步过程中需要足够的磁盘空间
-- 建议在非生产环境先测试
+An AI-ready reference prompt and command specification is bundled in [`llm.txt`](./llm.txt) (and [`llms.txt`](./llms.txt)). Paste it or point your AI coding assistant to it so it can generate validated `docker-sync` commands and shorthand rules automatically.
 
 ## License
 
-MIT
+Released under the [MIT License](./LICENSE).

@@ -1,2 +1,9 @@
+# Source images or inline shorthand mappings (`source [=> target_shorthand]`)
+# Examples:
+#   nginx:1.27                            # reuse global registry/namespace + image name + tag
+#   apache/kafka:4.4.0 => kafka           # override image name, reuse source tag (4.4.0)
+#   apache/kafka:4.4.0 => :4.4.0-prod     # reuse image name, override tag
+#   ghcr.io/oryd/hydra:v2.3.0 => auth/hydra:v2.3.0
+
 clickhouse:26.9
 apache/kafka:4.4.0
